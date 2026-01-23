@@ -2,6 +2,8 @@
 
 A browser-based SRT (SubRip) subtitle editor built with Deno 2, TypeScript, and Preact.
 
+![SRT Editor Interface](https://github.com/user-attachments/assets/546f13ed-d1c3-4ac7-93e2-0e8c23bd803a)
+
 ## Features
 
 - 📁 Upload SRT subtitle files
