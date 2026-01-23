@@ -55,13 +55,3 @@ await Deno.writeTextFile("./dist/index.html", htmlContent);
 console.log(`✓ Copied index.html to dist/`);
 
 console.log("\n✅ Build complete! Output is in dist/");
-
-console.log("\n✅ Build complete! Output is in dist/");
-
-console.log("\n✅ Build complete! Output is in dist/");
-
-console.log("\n✅ Build complete! Output is in dist/");
-
-console.log("\n✅ Build complete! Output is in dist/");
-
-console.log("\n✅ Build complete! Output is in dist/");

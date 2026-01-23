@@ -49,7 +49,7 @@ function App() {
   }, [entries, fileName]);
 
   const handleAddEntry = useCallback(() => {
-    const newId = entries.length > 0 ? Math.max(...entries.map(e => e.id)) + 1 : 1;
+    const newId = entries.length > 0 ? entries.reduce((max, e) => Math.max(max, e.id), 0) + 1 : 1;
     setEntries((prev) => [
       ...prev,
       { id: newId, startTime: '00:00:00,000', endTime: '00:00:00,000', text: '' }
@@ -149,11 +149,6 @@ function App() {
       </div>
     </div>
   `;
-}
-
-if (typeof document !== 'undefined') {
-  const { render } = await import('preact');
-  render(App(), document.getElementById('app'));
 }
 
 export default App;
