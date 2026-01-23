@@ -1,27 +1,27 @@
-import { h, render } from 'preact';
 import { useState, useCallback } from 'preact/hooks';
-import { parseSRT, stringifySRT, SubtitleEntry } from './srtParser.ts';
+import { html } from 'htm/preact';
+import { parseSRT, stringifySRT } from './srtParser.ts';
 
 function App() {
-  const [entries, setEntries] = useState<SubtitleEntry[]>([]);
-  const [fileName, setFileName] = useState<string>('');
+  const [entries, setEntries] = useState([]);
+  const [fileName, setFileName] = useState('');
 
-  const handleFileUpload = useCallback((e: Event) => {
-    const target = e.target as HTMLInputElement;
+  const handleFileUpload = useCallback((e) => {
+    const target = e.target;
     const file = target.files?.[0];
     if (!file) return;
 
     setFileName(file.name);
     const reader = new FileReader();
     reader.onload = (event) => {
-      const content = event.target?.result as string;
+      const content = event.target?.result;
       const parsed = parseSRT(content);
       setEntries(parsed);
     };
     reader.readAsText(file);
   }, []);
 
-  const handleTimeChange = useCallback((id: number, field: 'startTime' | 'endTime', value: string) => {
+  const handleTimeChange = useCallback((id, field, value) => {
     setEntries((prev) =>
       prev.map((entry) =>
         entry.id === id ? { ...entry, [field]: value } : entry
@@ -29,7 +29,7 @@ function App() {
     );
   }, []);
 
-  const handleTextChange = useCallback((id: number, value: string) => {
+  const handleTextChange = useCallback((id, value) => {
     setEntries((prev) =>
       prev.map((entry) =>
         entry.id === id ? { ...entry, text: value } : entry
@@ -56,11 +56,11 @@ function App() {
     ]);
   }, [entries]);
 
-  const handleDeleteEntry = useCallback((id: number) => {
+  const handleDeleteEntry = useCallback((id) => {
     setEntries((prev) => prev.filter((entry) => entry.id !== id));
   }, []);
 
-  return (
+  return html`
     <div class="container">
       <header>
         <h1>SRT Editor</h1>
@@ -75,37 +75,37 @@ function App() {
             id="file-upload"
             type="file"
             accept=".srt"
-            onChange={handleFileUpload}
-            style={{ display: 'none' }}
+            onChange=${handleFileUpload}
+            style=${{ display: 'none' }}
           />
-          {fileName && <span class="file-name">{fileName}</span>}
+          ${fileName && html`<span class="file-name">${fileName}</span>`}
         </div>
 
         <div class="action-buttons">
-          <button onClick={handleAddEntry} class="button">
+          <button onClick=${handleAddEntry} class="button">
             ➕ Add Entry
           </button>
-          {entries.length > 0 && (
-            <button onClick={handleDownload} class="button primary">
+          ${entries.length > 0 && html`
+            <button onClick=${handleDownload} class="button primary">
               💾 Download SRT
             </button>
-          )}
+          `}
         </div>
       </div>
 
       <div class="editor">
-        {entries.length === 0 ? (
+        ${entries.length === 0 ? html`
           <div class="empty-state">
             <p>No subtitles loaded. Upload an SRT file to get started.</p>
           </div>
-        ) : (
+        ` : html`
           <div class="entries">
-            {entries.map((entry) => (
-              <div key={entry.id} class="entry">
+            ${entries.map((entry) => html`
+              <div key=${entry.id} class="entry">
                 <div class="entry-header">
-                  <span class="entry-id">#{entry.id}</span>
+                  <span class="entry-id">#${entry.id}</span>
                   <button
-                    onClick={() => handleDeleteEntry(entry.id)}
+                    onClick=${() => handleDeleteEntry(entry.id)}
                     class="delete-button"
                     title="Delete entry"
                   >
@@ -117,8 +117,8 @@ function App() {
                     <label>Start Time</label>
                     <input
                       type="text"
-                      value={entry.startTime}
-                      onChange={(e) => handleTimeChange(entry.id, 'startTime', (e.target as HTMLInputElement).value)}
+                      value=${entry.startTime}
+                      onChange=${(e) => handleTimeChange(entry.id, 'startTime', e.target.value)}
                       placeholder="00:00:00,000"
                     />
                   </div>
@@ -127,8 +127,8 @@ function App() {
                     <label>End Time</label>
                     <input
                       type="text"
-                      value={entry.endTime}
-                      onChange={(e) => handleTimeChange(entry.id, 'endTime', (e.target as HTMLInputElement).value)}
+                      value=${entry.endTime}
+                      onChange=${(e) => handleTimeChange(entry.id, 'endTime', e.target.value)}
                       placeholder="00:00:00,000"
                     />
                   </div>
@@ -136,23 +136,24 @@ function App() {
                 <div class="text-field">
                   <label>Text</label>
                   <textarea
-                    value={entry.text}
-                    onChange={(e) => handleTextChange(entry.id, (e.target as HTMLTextAreaElement).value)}
-                    rows={3}
+                    value=${entry.text}
+                    onChange=${(e) => handleTextChange(entry.id, e.target.value)}
+                    rows=${3}
                     placeholder="Subtitle text..."
                   />
                 </div>
               </div>
-            ))}
+            `)}
           </div>
-        )}
+        `}
       </div>
     </div>
-  );
+  `;
 }
 
 if (typeof document !== 'undefined') {
-  render(<App />, document.getElementById('app')!);
+  const { render } = await import('preact');
+  render(App(), document.getElementById('app'));
 }
 
 export default App;

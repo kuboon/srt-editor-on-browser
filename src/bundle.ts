@@ -14,23 +14,36 @@ try {
 console.log("Building application...");
 
 // Read source files
-const srtParser = await Deno.readTextFile("./src/srtParser.ts");
-const app = await Deno.readTextFile("./src/app.tsx");
+let srtParser = await Deno.readTextFile("./src/srtParser.ts");
+let app = await Deno.readTextFile("./src/app.tsx");
+
+// Remove TypeScript interfaces and types
+srtParser = srtParser
+  .replace(/export interface [\s\S]*?^}/gm, '')  // Remove interface declarations
+  .replace(/: SubtitleEntry\[\]/g, '')
+  .replace(/: SubtitleEntry/g, '')
+  .replace(/: string/g, '')
+  .replace(/: number/g, '')
+  .replace(/export /g, '');
+
+app = app
+  .replace(/import .*?;?\n/g, '')  // Remove imports
+  .replace(/export default App;/g, '');
 
 // Create a combined module that can run in the browser
-const bundledCode = `
-// Import Preact from CDN
-import { h, render } from 'https://esm.sh/preact@10.19.3';
-import { useState, useCallback } from 'https://esm.sh/preact@10.19.3/hooks';
+const bundledCode = `// SRT Editor - Built with Deno 2 and Preact
+import { render } from 'https://unpkg.com/preact@10.19.3/dist/preact.module.js?module';
+import { useState, useCallback } from 'https://unpkg.com/preact@10.19.3/hooks/dist/hooks.module.js?module';
+import { html } from 'https://unpkg.com/htm@3.1.1/preact/index.module.js?module';
 
 // SRT Parser
-${srtParser.replace('export ', '')}
+${srtParser}
 
 // App Component
-${app.replace(/^import .+$/gm, '').replace('export default App;', '')}
+${app}
 
 // Initialize app
-render(h(App), document.getElementById('app'));
+render(App(), document.getElementById('app'));
 `;
 
 await Deno.writeTextFile("./dist/app.js", bundledCode);
@@ -40,5 +53,15 @@ console.log(`✓ Created dist/app.js`);
 const htmlContent = await Deno.readTextFile("./index.html");
 await Deno.writeTextFile("./dist/index.html", htmlContent);
 console.log(`✓ Copied index.html to dist/`);
+
+console.log("\n✅ Build complete! Output is in dist/");
+
+console.log("\n✅ Build complete! Output is in dist/");
+
+console.log("\n✅ Build complete! Output is in dist/");
+
+console.log("\n✅ Build complete! Output is in dist/");
+
+console.log("\n✅ Build complete! Output is in dist/");
 
 console.log("\n✅ Build complete! Output is in dist/");
