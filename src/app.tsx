@@ -1,5 +1,5 @@
+import { render } from 'preact';
 import { useState, useCallback } from 'preact/hooks';
-import { html } from 'htm/preact';
 import { parseSRT, stringifySRT } from './srtParser.ts';
 
 function App() {
@@ -60,7 +60,7 @@ function App() {
     setEntries((prev) => prev.filter((entry) => entry.id !== id));
   }, []);
 
-  return html`
+  return (
     <div class="container">
       <header>
         <h1>SRT Editor</h1>
@@ -75,37 +75,37 @@ function App() {
             id="file-upload"
             type="file"
             accept=".srt"
-            onChange=${handleFileUpload}
-            style=${{ display: 'none' }}
+            onChange={handleFileUpload}
+            style={{ display: 'none' }}
           />
-          ${fileName && html`<span class="file-name">${fileName}</span>`}
+          {fileName && <span class="file-name">{fileName}</span>}
         </div>
 
         <div class="action-buttons">
-          <button onClick=${handleAddEntry} class="button">
+          <button onClick={handleAddEntry} class="button">
             ➕ Add Entry
           </button>
-          ${entries.length > 0 && html`
-            <button onClick=${handleDownload} class="button primary">
+          {entries.length > 0 && (
+            <button onClick={handleDownload} class="button primary">
               💾 Download SRT
             </button>
-          `}
+          )}
         </div>
       </div>
 
       <div class="editor">
-        ${entries.length === 0 ? html`
+        {entries.length === 0 ? (
           <div class="empty-state">
             <p>No subtitles loaded. Upload an SRT file to get started.</p>
           </div>
-        ` : html`
+        ) : (
           <div class="entries">
-            ${entries.map((entry) => html`
-              <div key=${entry.id} class="entry">
+            {entries.map((entry) => (
+              <div key={entry.id} class="entry">
                 <div class="entry-header">
-                  <span class="entry-id">#${entry.id}</span>
+                  <span class="entry-id">#{entry.id}</span>
                   <button
-                    onClick=${() => handleDeleteEntry(entry.id)}
+                    onClick={() => handleDeleteEntry(entry.id)}
                     class="delete-button"
                     title="Delete entry"
                   >
@@ -117,8 +117,8 @@ function App() {
                     <label>Start Time</label>
                     <input
                       type="text"
-                      value=${entry.startTime}
-                      onChange=${(e) => handleTimeChange(entry.id, 'startTime', e.target.value)}
+                      value={entry.startTime}
+                      onChange={(e) => handleTimeChange(entry.id, 'startTime', e.target.value)}
                       placeholder="00:00:00,000"
                     />
                   </div>
@@ -127,8 +127,8 @@ function App() {
                     <label>End Time</label>
                     <input
                       type="text"
-                      value=${entry.endTime}
-                      onChange=${(e) => handleTimeChange(entry.id, 'endTime', e.target.value)}
+                      value={entry.endTime}
+                      onChange={(e) => handleTimeChange(entry.id, 'endTime', e.target.value)}
                       placeholder="00:00:00,000"
                     />
                   </div>
@@ -136,19 +136,23 @@ function App() {
                 <div class="text-field">
                   <label>Text</label>
                   <textarea
-                    value=${entry.text}
-                    onChange=${(e) => handleTextChange(entry.id, e.target.value)}
-                    rows=${3}
+                    value={entry.text}
+                    onChange={(e) => handleTextChange(entry.id, e.target.value)}
+                    rows={3}
                     placeholder="Subtitle text..."
                   />
                 </div>
               </div>
-            `)}
+            ))}
           </div>
-        `}
+        )}
       </div>
     </div>
-  `;
+  );
+}
+
+if (typeof document !== 'undefined') {
+  render(<App />, document.getElementById('app'));
 }
 
 export default App;

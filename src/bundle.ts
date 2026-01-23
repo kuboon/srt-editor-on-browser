@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-read --allow-write
+#!/usr/bin/env -S deno run --allow-read --allow-write --allow-run --allow-env --unsafely-ignore-certificate-errors
 
 const distDir = "./dist";
 
@@ -13,45 +13,34 @@ try {
 
 console.log("Building application...");
 
-// Read source files
-let srtParser = await Deno.readTextFile("./src/srtParser.ts");
-let app = await Deno.readTextFile("./src/app.tsx");
+// Use deno bundle to bundle the application
+const bundleCmd = new Deno.Command("deno", {
+  args: [
+    "bundle",
+    "--unsafely-ignore-certificate-errors",
+    "src/app.tsx",
+    "dist/app.js",
+  ],
+  stdout: "inherit",
+  stderr: "inherit",
+});
 
-// Remove TypeScript interfaces and types
-srtParser = srtParser
-  .replace(/export interface [\s\S]*?^}/gm, '')  // Remove interface declarations
-  .replace(/: SubtitleEntry\[\]/g, '')
-  .replace(/: SubtitleEntry/g, '')
-  .replace(/: string/g, '')
-  .replace(/: number/g, '')
-  .replace(/export /g, '');
+const { code } = await bundleCmd.output();
+if (code !== 0) {
+  console.error("Bundle failed");
+  Deno.exit(1);
+}
 
-app = app
-  .replace(/import .*?;?\n/g, '')  // Remove imports
-  .replace(/export default App;/g, '');
-
-// Create a combined module that can run in the browser
-const bundledCode = `// SRT Editor - Built with Deno 2 and Preact
-import { render } from 'https://unpkg.com/preact@10.19.3/dist/preact.module.js?module';
-import { useState, useCallback } from 'https://unpkg.com/preact@10.19.3/hooks/dist/hooks.module.js?module';
-import { html } from 'https://unpkg.com/htm@3.1.1/preact/index.module.js?module';
-
-// SRT Parser
-${srtParser}
-
-// App Component
-${app}
-
-// Initialize app
-render(App(), document.getElementById('app'));
-`;
-
-await Deno.writeTextFile("./dist/app.js", bundledCode);
 console.log(`✓ Created dist/app.js`);
 
 // Copy index.html to dist
 const htmlContent = await Deno.readTextFile("./index.html");
 await Deno.writeTextFile("./dist/index.html", htmlContent);
 console.log(`✓ Copied index.html to dist/`);
+
+// Copy style.css to dist
+const cssContent = await Deno.readTextFile("./style.css");
+await Deno.writeTextFile("./dist/style.css", cssContent);
+console.log(`✓ Copied style.css to dist/`);
 
 console.log("\n✅ Build complete! Output is in dist/");
