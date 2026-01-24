@@ -24,6 +24,60 @@ function srtTimeToMs(time: string): number {
          parseInt(milliseconds, 10);
 }
 
+interface SubtitleEntryProps {
+  entry: SrtNode;
+  onTimeChange: (id: number, field: 'appear' | 'disappear', value: string) => void;
+  onTextChange: (id: number, value: string) => void;
+  onDelete: (id: number) => void;
+}
+
+function SubtitleEntry({ entry, onTimeChange, onTextChange, onDelete }: SubtitleEntryProps) {
+  return (
+    <div class="entry">
+      <div class="entry-header">
+        <span class="entry-id">#{entry.id}</span>
+        <button
+          onClick={() => onDelete(entry.id)}
+          class="delete-button"
+          title="Delete entry"
+        >
+          🗑️
+        </button>
+      </div>
+      <div class="timecodes">
+        <div class="timecode-field">
+          <label>Start Time</label>
+          <input
+            type="text"
+            value={msToSrtTime(entry.appear)}
+            onChange={(e) => onTimeChange(entry.id, 'appear', (e.target as HTMLInputElement).value)}
+            placeholder="00:00:00,000"
+          />
+        </div>
+        <div class="timecode-separator">→</div>
+        <div class="timecode-field">
+          <label>End Time</label>
+          <input
+            type="text"
+            value={msToSrtTime(entry.disappear)}
+            onChange={(e) => onTimeChange(entry.id, 'disappear', (e.target as HTMLInputElement).value)}
+            placeholder="00:00:00,000"
+          />
+        </div>
+      </div>
+      <div class="text-field">
+        <label>Text</label>
+        <textarea
+          value={entry.subtitle}
+          onChange={(e) => onTextChange(entry.id, (e.target as HTMLTextAreaElement).value)}
+          rows={3}
+          placeholder="Subtitle text..."
+        />
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [entries, setEntries] = useState<SrtNode[]>([]);
   const [fileName, setFileName] = useState('');
@@ -137,48 +191,13 @@ function App() {
         ) : (
           <div class="entries">
             {entries.map((entry) => (
-              <div key={entry.id} class="entry">
-                <div class="entry-header">
-                  <span class="entry-id">#{entry.id}</span>
-                  <button
-                    onClick={() => handleDeleteEntry(entry.id)}
-                    class="delete-button"
-                    title="Delete entry"
-                  >
-                    🗑️
-                  </button>
-                </div>
-                <div class="timecodes">
-                  <div class="timecode-field">
-                    <label>Start Time</label>
-                    <input
-                      type="text"
-                      value={msToSrtTime(entry.appear)}
-                      onChange={(e) => handleTimeChange(entry.id, 'appear', (e.target as HTMLInputElement).value)}
-                      placeholder="00:00:00,000"
-                    />
-                  </div>
-                  <div class="timecode-separator">→</div>
-                  <div class="timecode-field">
-                    <label>End Time</label>
-                    <input
-                      type="text"
-                      value={msToSrtTime(entry.disappear)}
-                      onChange={(e) => handleTimeChange(entry.id, 'disappear', (e.target as HTMLInputElement).value)}
-                      placeholder="00:00:00,000"
-                    />
-                  </div>
-                </div>
-                <div class="text-field">
-                  <label>Text</label>
-                  <textarea
-                    value={entry.subtitle}
-                    onChange={(e) => handleTextChange(entry.id, (e.target as HTMLTextAreaElement).value)}
-                    rows={3}
-                    placeholder="Subtitle text..."
-                  />
-                </div>
-              </div>
+              <SubtitleEntry
+                key={entry.id}
+                entry={entry}
+                onTimeChange={handleTimeChange}
+                onTextChange={handleTextChange}
+                onDelete={handleDeleteEntry}
+              />
             ))}
           </div>
         )}
