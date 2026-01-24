@@ -1,0 +1,16 @@
+1
+00:00:00,000 --> 00:00:02,500
+Welcome to the SRT Editor
+
+2
+00:00:02,500 --> 00:00:05,000
+This is a subtitle editing tool
+
+3
+00:00:05,000 --> 00:00:08,000
+You can upload, edit, and download
+SRT subtitle files
+
+4
+00:00:08,000 --> 00:00:10,500
+Built with Deno 2 and Preact

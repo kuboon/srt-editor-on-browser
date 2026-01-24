@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "bundle": "mkdir -p dist && deno bundle src/app.tsx dist/app.js && cp index.html dist/ && cp style.css dist/"
+  },
+  "imports": {
+    "preact": "npm:preact@10.19.3",
+    "preact/hooks": "npm:preact@10.19.3/hooks",
+    "@leawind/srt-parser": "jsr:@leawind/srt-parser@^0.2.2"
+  },
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
+  }
+}
