@@ -405,7 +405,7 @@ function App() {
       <div class="controls">
         <div class="upload-section">
           <label for="file-upload" class="button">
-            📁 Upload SRT File
+            📁 Open SRT File
           </label>
           <input
             id="file-upload"
