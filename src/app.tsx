@@ -1,28 +1,7 @@
 import { render } from 'preact';
 import { useState, useCallback } from 'preact/hooks';
 import { SubRipText, SrtNode } from '@leawind/srt-parser';
-
-// Helper function to convert milliseconds to SRT time format (HH:MM:SS,mmm)
-function msToSrtTime(ms: number): string {
-  const hours = Math.floor(ms / 3600000);
-  const minutes = Math.floor((ms % 3600000) / 60000);
-  const seconds = Math.floor((ms % 60000) / 1000);
-  const milliseconds = ms % 1000;
-  
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')},${String(milliseconds).padStart(3, '0')}`;
-}
-
-// Helper function to convert SRT time format to milliseconds
-function srtTimeToMs(time: string): number {
-  const match = time.match(/(\d{2}):(\d{2}):(\d{2}),(\d{3})/);
-  if (!match) return 0;
-  
-  const [, hours, minutes, seconds, milliseconds] = match;
-  return parseInt(hours, 10) * 3600000 + 
-         parseInt(minutes, 10) * 60000 + 
-         parseInt(seconds, 10) * 1000 + 
-         parseInt(milliseconds, 10);
-}
+import { parseTimeToMs, stringifyMsToTime } from '@leawind/srt-parser/internal';
 
 interface SubtitleEntryProps {
   entry: SrtNode;
@@ -49,7 +28,7 @@ function SubtitleEntry({ entry, onTimeChange, onTextChange, onDelete }: Subtitle
           <label>Start Time</label>
           <input
             type="text"
-            value={msToSrtTime(entry.appear)}
+            value={stringifyMsToTime(entry.appear)}
             onChange={(e) => onTimeChange(entry.id, 'appear', (e.target as HTMLInputElement).value)}
             placeholder="00:00:00,000"
           />
@@ -59,7 +38,7 @@ function SubtitleEntry({ entry, onTimeChange, onTextChange, onDelete }: Subtitle
           <label>End Time</label>
           <input
             type="text"
-            value={msToSrtTime(entry.disappear)}
+            value={stringifyMsToTime(entry.disappear)}
             onChange={(e) => onTimeChange(entry.id, 'disappear', (e.target as HTMLInputElement).value)}
             placeholder="00:00:00,000"
           />
@@ -106,7 +85,7 @@ function App() {
     setEntries((prev) =>
       prev.map((entry) => {
         if (entry.id === id) {
-          entry[field] = srtTimeToMs(value);
+          entry[field] = parseTimeToMs(value);
         }
         return entry;
       })
