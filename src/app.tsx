@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { useState, useCallback } from 'preact/hooks';
-import { SubRipText } from '@leawind/srt-parser';
+import { SubRipText, SrtNode } from '@leawind/srt-parser';
 
 // Helper function to convert milliseconds to SRT time format (HH:MM:SS,mmm)
 function msToSrtTime(ms: number): string {
@@ -24,15 +24,8 @@ function srtTimeToMs(time: string): number {
          parseInt(milliseconds, 10);
 }
 
-interface SubtitleEntry {
-  id: number;
-  startTime: string;
-  endTime: string;
-  text: string;
-}
-
 function App() {
-  const [entries, setEntries] = useState<SubtitleEntry[]>([]);
+  const [entries, setEntries] = useState<SrtNode[]>([]);
   const [fileName, setFileName] = useState('');
 
   const handleFileUpload = useCallback((e: Event) => {
@@ -46,13 +39,7 @@ function App() {
       const content = event.target?.result as string;
       try {
         const srt = SubRipText.fromText(content);
-        const parsed = srt.nodes.map(node => ({
-          id: node.id,
-          startTime: msToSrtTime(node.appear),
-          endTime: msToSrtTime(node.disappear),
-          text: node.subtitle
-        }));
-        setEntries(parsed);
+        setEntries(srt.nodes);
       } catch (error) {
         console.error('Failed to parse SRT:', error);
         alert('Failed to parse SRT file. Please check the file format.');
@@ -61,10 +48,10 @@ function App() {
     reader.readAsText(file);
   }, []);
 
-  const handleTimeChange = useCallback((id: number, field: 'startTime' | 'endTime', value: string) => {
+  const handleTimeChange = useCallback((id: number, field: 'appear' | 'disappear', value: string) => {
     setEntries((prev) =>
       prev.map((entry) =>
-        entry.id === id ? { ...entry, [field]: value } : entry
+        entry.id === id ? { ...entry, [field]: srtTimeToMs(value) } : entry
       )
     );
   }, []);
@@ -72,26 +59,14 @@ function App() {
   const handleTextChange = useCallback((id: number, value: string) => {
     setEntries((prev) =>
       prev.map((entry) =>
-        entry.id === id ? { ...entry, text: value } : entry
+        entry.id === id ? { ...entry, subtitle: value } : entry
       )
     );
   }, []);
 
   const handleDownload = useCallback(() => {
-    // Create a SubRipText instance from current entries
     const srt = new SubRipText();
-    entries.forEach(entry => {
-      // Use dynamic import for SrtNode if needed, or construct nodes properly
-      srt.nodes.push({
-        id: entry.id,
-        appear: srtTimeToMs(entry.startTime),
-        disappear: srtTimeToMs(entry.endTime),
-        subtitle: entry.text,
-        toString() {
-          return `${this.id}\n${msToSrtTime(this.appear)} --> ${msToSrtTime(this.disappear)}\n${this.subtitle}\n`;
-        }
-      } as any);
-    });
+    srt.nodes.push(...entries);
     
     const content = srt.toString();
     const blob = new Blob([content], { type: 'text/plain' });
@@ -107,7 +82,7 @@ function App() {
     const newId = entries.length > 0 ? entries.reduce((max, e) => Math.max(max, e.id), 0) + 1 : 1;
     setEntries((prev) => [
       ...prev,
-      { id: newId, startTime: '00:00:00,000', endTime: '00:00:00,000', text: '' }
+      new SrtNode(newId, 0, 0, '')
     ]);
   }, [entries]);
 
@@ -172,8 +147,8 @@ function App() {
                     <label>Start Time</label>
                     <input
                       type="text"
-                      value={entry.startTime}
-                      onChange={(e) => handleTimeChange(entry.id, 'startTime', (e.target as HTMLInputElement).value)}
+                      value={msToSrtTime(entry.appear)}
+                      onChange={(e) => handleTimeChange(entry.id, 'appear', (e.target as HTMLInputElement).value)}
                       placeholder="00:00:00,000"
                     />
                   </div>
@@ -182,8 +157,8 @@ function App() {
                     <label>End Time</label>
                     <input
                       type="text"
-                      value={entry.endTime}
-                      onChange={(e) => handleTimeChange(entry.id, 'endTime', (e.target as HTMLInputElement).value)}
+                      value={msToSrtTime(entry.disappear)}
+                      onChange={(e) => handleTimeChange(entry.id, 'disappear', (e.target as HTMLInputElement).value)}
                       placeholder="00:00:00,000"
                     />
                   </div>
@@ -191,7 +166,7 @@ function App() {
                 <div class="text-field">
                   <label>Text</label>
                   <textarea
-                    value={entry.text}
+                    value={entry.subtitle}
                     onChange={(e) => handleTextChange(entry.id, (e.target as HTMLTextAreaElement).value)}
                     rows={3}
                     placeholder="Subtitle text..."
