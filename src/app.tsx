@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useState, useCallback } from 'preact/hooks';
-import { SubRipText, SrtNode } from '@leawind/srt-parser';
-import { parseTimeToMs, stringifyMsToTime } from '@leawind/srt-parser/internal';
+import { SubRipText } from '@leawind/srt-parser';
+import { type SrtNode, parseTimeToMs, stringifyMsToTime } from '@leawind/srt-parser/internal';
 
 interface SubtitleEntryProps {
   entry: SrtNode;

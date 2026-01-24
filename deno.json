@@ -1,6 +1,7 @@
 {
   "tasks": {
-    "bundle": "mkdir -p dist && deno bundle src/app.tsx dist/app.js && cp index.html dist/ && cp style.css dist/"
+    "bundle": "mkdir -p dist && deno bundle index.html --outdir=dist && cp style.css dist/",
+    "serve": "deno run --allow-net --allow-read=dist jsr:@std/http/file-server dist"
   },
   "imports": {
     "preact": "npm:preact@10.19.3",
@@ -10,5 +11,11 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "preact"
+  },
+  "permissions": {
+    "default":{
+      "net": true,
+      "read":["dist"]
+    }
   }
 }
