@@ -50,17 +50,23 @@ function App() {
 
   const handleTimeChange = useCallback((id: number, field: 'appear' | 'disappear', value: string) => {
     setEntries((prev) =>
-      prev.map((entry) =>
-        entry.id === id ? { ...entry, [field]: srtTimeToMs(value) } : entry
-      )
+      prev.map((entry) => {
+        if (entry.id === id) {
+          entry[field] = srtTimeToMs(value);
+        }
+        return entry;
+      })
     );
   }, []);
 
   const handleTextChange = useCallback((id: number, value: string) => {
     setEntries((prev) =>
-      prev.map((entry) =>
-        entry.id === id ? { ...entry, subtitle: value } : entry
-      )
+      prev.map((entry) => {
+        if (entry.id === id) {
+          entry.subtitle = value;
+        }
+        return entry;
+      })
     );
   }, []);
 
