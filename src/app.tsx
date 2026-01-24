@@ -50,7 +50,7 @@ function App() {
           id: node.id,
           startTime: msToSrtTime(node.appear),
           endTime: msToSrtTime(node.disappear),
-          text: node.text
+          text: node.subtitle
         }));
         setEntries(parsed);
       } catch (error) {
@@ -81,15 +81,16 @@ function App() {
     // Create a SubRipText instance from current entries
     const srt = new SubRipText();
     entries.forEach(entry => {
+      // Use dynamic import for SrtNode if needed, or construct nodes properly
       srt.nodes.push({
         id: entry.id,
         appear: srtTimeToMs(entry.startTime),
         disappear: srtTimeToMs(entry.endTime),
-        text: entry.text,
+        subtitle: entry.text,
         toString() {
-          return `${this.id}\n${msToSrtTime(this.appear)} --> ${msToSrtTime(this.disappear)}\n${this.text}\n`;
+          return `${this.id}\n${msToSrtTime(this.appear)} --> ${msToSrtTime(this.disappear)}\n${this.subtitle}\n`;
         }
-      });
+      } as any);
     });
     
     const content = srt.toString();
