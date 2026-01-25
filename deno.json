@@ -17,5 +17,10 @@
       "net": true,
       "read":["dist"]
     }
+  },
+  "test": {
+    "permissions": {
+      "read": ["./test"]
+    }
   }
 }

@@ -122,7 +122,7 @@ function App() {
     reader.onload = (event) => {
       const content = event.target?.result as string;
       try {
-        const srt = SubRipText.fromText(content);
+        const srt = SubRipText.fromText(content.replace(/\r\n/g, "\n"));
         setEntries(srt.nodes);
       } catch (error) {
         console.error("Failed to parse SRT:", error);
