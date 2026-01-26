@@ -1,5 +1,6 @@
 import { render } from "preact";
 import { useCallback, useRef, useState } from "preact/hooks";
+import { computed, signal } from "@preact/signals";
 import type { RefObject } from "preact";
 import { SubRipText } from "@leawind/srt-parser";
 import {
@@ -102,15 +103,135 @@ function SubtitleEntry(
   );
 }
 
+interface MediaPlayerProps {
+  entries: SrtNode[];
+}
+
+const currentTime = signal(0);
+function MediaPlayer({
+  entries,
+}: MediaPlayerProps) {
+  const [mediaFile, setMediaFile] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement>(null);
+
+  const handleMediaUpload = useCallback((e: Event) => {
+    const target = e.target as HTMLInputElement;
+    const file = target.files?.[0];
+    if (!file) return;
+
+    const url = URL.createObjectURL(file);
+    setMediaFile(url);
+    setIsPlaying(false);
+    currentTime.value = 0;
+  }, []);
+
+  const handleTimeUpdate = useCallback(() => {
+    const media = mediaRef.current;
+    if (media) {
+      currentTime.value = media.currentTime;
+    }
+  }, [currentTime]);
+
+  const handleLoadedMetadata = useCallback(() => {
+    const media = mediaRef.current;
+    if (media) {
+      setDuration(media.duration);
+    }
+  }, []);
+
+  const handleProgressBarClick = useCallback((e: MouseEvent) => {
+    const media = mediaRef.current;
+    if (!media || !duration) return;
+
+    const progressBar = e.currentTarget as HTMLElement;
+    const rect = progressBar.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const percentage = clickX / rect.width;
+    const newTime = percentage * duration;
+
+    media.currentTime = newTime;
+    currentTime.value = newTime;
+  }, [duration, currentTime]);
+
+  const handlePlayPause = useCallback(() => {
+    const media = mediaRef.current;
+    if (!media) return;
+
+    if (isPlaying) {
+      media.pause();
+    } else {
+      media.play();
+    }
+  }, [isPlaying, entries]);
+
+  const formatTime = (seconds: number): string => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+
+  const timeDisplay = computed(() => `${formatTime(currentTime.value)} / ${formatTime(duration)}`);
+  return (
+    <>
+      <div class="media-player">
+        {!mediaFile ? (
+          <>
+            <label for="media-upload" class="media-upload-button">
+              🎬 Open Media
+            </label>
+            <input
+              id="media-upload"
+              type="file"
+              accept="video/*,audio/*"
+              onChange={handleMediaUpload}
+              style={{ display: "none" }}
+            />
+          </>
+        ) : (
+          <div class="media-player-controls">
+            <button
+              type="button"
+              onClick={handlePlayPause}
+              class="play-button"
+            >
+              {isPlaying ? "⏸" : "▶"}
+            </button>
+            <span class="time-display">
+              {timeDisplay}
+            </span>
+            <div class="progress-bar" onClick={handleProgressBarClick}>
+              <div
+                class="progress-fill"
+                style={{ width: `${(currentTime.value / duration) * 100}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {mediaFile && (
+        <video
+          ref={mediaRef as RefObject<HTMLVideoElement>}
+          src={mediaFile}
+          onTimeUpdate={handleTimeUpdate}
+          onLoadedMetadata={handleLoadedMetadata}
+          onPlay={() => { setIsPlaying(true); }}
+          onPause={() => { setIsPlaying(false); }}
+          onEnded={() => { setIsPlaying(false); }}
+          style={{ display: "none" }}
+        />
+      )}
+    </>
+  );
+}
+
 function App() {
   const [entries, setEntries] = useState<SrtNode[]>([]);
   const [fileName, setFileName] = useState("");
-  const [mediaFile, setMediaFile] = useState<string | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
   const [focusedEntryId, setFocusedEntryId] = useState<number | null>(null);
-  const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement>(null);
 
   const handleFileUpload = useCallback((e: Event) => {
     const target = e.target as HTMLInputElement;
@@ -279,128 +400,18 @@ function App() {
     });
   }, []);
 
-  const handleMediaUpload = useCallback((e: Event) => {
-    const target = e.target as HTMLInputElement;
-    const file = target.files?.[0];
-    if (!file) return;
-
-    const url = URL.createObjectURL(file);
-    setMediaFile(url);
-    setIsPlaying(false);
-    setCurrentTime(0);
-  }, []);
-
-  const handlePlayPause = useCallback(() => {
-    const media = mediaRef.current;
-    if (!media) return;
-
-    if (isPlaying) {
-      media.pause();
-    } else {
-      // フォーカスされたエントリがある場合、その位置から再生
-      if (focusedEntryId !== null) {
-        const entry = entries.find(e => e.id === focusedEntryId);
-        if (entry) {
-          media.currentTime = entry.appear / 1000;
-        }
-      }
-      media.play();
-    }
-    setIsPlaying(!isPlaying);
-  }, [isPlaying, focusedEntryId, entries]);
-
-  const handleTimeUpdate = useCallback(() => {
-    const media = mediaRef.current;
-    if (media) {
-      setCurrentTime(media.currentTime);
-    }
-  }, []);
-
-  const handleLoadedMetadata = useCallback(() => {
-    const media = mediaRef.current;
-    if (media) {
-      setDuration(media.duration);
-    }
-  }, []);
-
-  const handleProgressBarClick = useCallback((e: MouseEvent) => {
-    const media = mediaRef.current;
-    if (!media || !duration) return;
-
-    const progressBar = e.currentTarget as HTMLElement;
-    const rect = progressBar.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const percentage = clickX / rect.width;
-    const newTime = percentage * duration;
-
-    media.currentTime = newTime;
-    setCurrentTime(newTime);
-  }, [duration]);
-
   const handleEntryFocus = useCallback((id: number) => {
     setFocusedEntryId(id);
   }, []);
-
-  const formatTime = (seconds: number): string => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = Math.floor(seconds % 60);
-    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
 
   return (
     <div class="container">
       <header>
         <h1>SRT Editor</h1>
-        <div class="media-player">
-          {!mediaFile ? (
-            <>
-              <label for="media-upload" class="media-upload-button">
-                🎬 Open Media
-              </label>
-              <input
-                id="media-upload"
-                type="file"
-                accept="video/*,audio/*"
-                onChange={handleMediaUpload}
-                style={{ display: "none" }}
-              />
-            </>
-          ) : (
-            <div class="media-player-controls">
-              <button
-                type="button"
-                onClick={handlePlayPause}
-                class="play-button"
-              >
-                {isPlaying ? "⏸" : "▶"}
-              </button>
-              <span class="time-display">
-                {formatTime(currentTime)} / {formatTime(duration)}
-              </span>
-              <div class="progress-bar" onClick={handleProgressBarClick}>
-                <div
-                  class="progress-fill"
-                  style={{ width: `${(currentTime / duration) * 100}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      </header>
-
-      {mediaFile && (
-        <video
-          ref={mediaRef as RefObject<HTMLVideoElement>}
-          src={mediaFile}
-          onTimeUpdate={handleTimeUpdate}
-          onLoadedMetadata={handleLoadedMetadata}
-          onPlay={() => setIsPlaying(true)}
-          onPause={() => setIsPlaying(false)}
-          onEnded={() => setIsPlaying(false)}
-          style={{ display: "none" }}
+        <MediaPlayer
+          entries={entries}
         />
-      )}
+      </header>
 
       <div class="controls">
         <div class="upload-section">

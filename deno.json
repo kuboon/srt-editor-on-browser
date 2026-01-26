@@ -1,11 +1,11 @@
 {
   "tasks": {
-    "bundle": "mkdir -p dist && deno bundle index.html --outdir=dist && cp style.css dist/",
+    "bundle": "mkdir -p dist && deno bundle index.html --sourcemap=linked --outdir=dist && cp style.css dist/",
     "serve": "deno run --allow-net --allow-read=dist jsr:@std/http/file-server dist"
   },
   "imports": {
-    "preact": "npm:preact@10.19.3",
-    "preact/hooks": "npm:preact@10.19.3/hooks",
+    "@preact/signals": "npm:@preact/signals@^2.6.1",
+    "preact": "npm:preact@10.28.2",
     "@leawind/srt-parser": "jsr:@leawind/srt-parser@^0.2.2"
   },
   "compilerOptions": {
