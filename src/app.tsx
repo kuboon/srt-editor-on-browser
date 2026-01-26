@@ -1,13 +1,19 @@
+import {
+  addNewEntry,
+  deleteEntry,
+  parseSrtFile,
+  splitEntry,
+  squashUpEntry,
+  stringifySrtNodes,
+  updateEntryText,
+  updateEntryTime,
+} from "./srt.ts";
+import { type SrtNode, stringifyMsToTime } from "@leawind/srt-parser/internal";
+
 import { render } from "preact";
 import { useCallback, useRef, useState } from "preact/hooks";
 import { computed, signal, useSignalEffect } from "@preact/signals";
 import type { RefObject } from "preact";
-import { SubRipText } from "@leawind/srt-parser";
-import {
-  parseTimeToMs,
-  SrtNode,
-  stringifyMsToTime,
-} from "@leawind/srt-parser/internal";
 
 interface SubtitleEntryProps {
   entry: SrtNode;
@@ -286,8 +292,8 @@ function App() {
     reader.onload = (event) => {
       const content = event.target?.result as string;
       try {
-        const srt = SubRipText.fromText(content.replace(/\r\n/g, "\n"));
-        setEntries(srt.nodes);
+        const nodes = parseSrtFile(content);
+        setEntries(nodes);
       } catch (error) {
         console.error("Failed to parse SRT:", error);
         alert("Failed to parse SRT file. Please check the file format.");
@@ -298,34 +304,17 @@ function App() {
 
   const handleTimeChange = useCallback(
     (id: number, field: "appear" | "disappear", value: string) => {
-      setEntries((prev) =>
-        prev.map((entry) => {
-          if (entry.id === id) {
-            entry[field] = parseTimeToMs(value);
-          }
-          return entry;
-        })
-      );
+      setEntries((prev) => updateEntryTime(prev, id, field, value));
     },
     [],
   );
 
   const handleTextChange = useCallback((id: number, value: string) => {
-    setEntries((prev) =>
-      prev.map((entry) => {
-        if (entry.id === id) {
-          entry.subtitle = value;
-        }
-        return entry;
-      })
-    );
+    setEntries((prev) => updateEntryText(prev, id, value));
   }, []);
 
   const handleDownload = useCallback(() => {
-    const srt = new SubRipText();
-    srt.nodes.push(...entries);
-
-    const content = srt.toString();
+    const content = stringifySrtNodes(entries);
     const blob = new Blob([content], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -336,126 +325,19 @@ function App() {
   }, [entries, fileName]);
 
   const handleAddEntry = useCallback(() => {
-    const newId = entries.length > 0
-      ? entries.reduce((max, e) => Math.max(max, e.id), 0) + 1
-      : 1;
-    setEntries((prev) => [
-      ...prev,
-      new SrtNode(newId, 0, 0, ""),
-    ]);
-  }, [entries]);
+    setEntries((prev) => addNewEntry(prev));
+  }, []);
 
   const handleDeleteEntry = useCallback((id: number) => {
-    setEntries((prev) => prev.filter((entry) => entry.id !== id));
+    setEntries((prev) => deleteEntry(prev, id));
   }, []);
 
   const handleSplitEntry = useCallback((id: number) => {
-    setEntries((prev) => {
-      const entryIndex = prev.findIndex((e) => e.id === id);
-      if (entryIndex === -1) return prev;
-
-      const entry = prev[entryIndex];
-      const lines = entry.subtitle.split("\n");
-
-      let firstText: string, secondText: string;
-
-      // 行数が偶数の場合は行で分割
-      if (lines.length % 2 === 0) {
-        const mid = lines.length / 2;
-        firstText = lines.slice(0, mid).join("\n");
-        secondText = lines.slice(mid).join("\n");
-      } else {
-        // 奇数の場合は文字数で均等になるように分割
-        const totalChars = entry.subtitle.length;
-        let charCount = 0;
-        let splitIndex = 0;
-
-        for (let i = 0; i < lines.length; i++) {
-          const lineLength = lines[i].length + (i < lines.length - 1 ? 1 : 0); // +1 for newline
-          if (charCount + lineLength >= totalChars / 2) {
-            // より均等になる方を選択
-            if (
-              Math.abs(charCount + lineLength - totalChars / 2) <
-                Math.abs(charCount - totalChars / 2)
-            ) {
-              splitIndex = i + 1;
-            } else {
-              splitIndex = i;
-            }
-            break;
-          }
-          charCount += lineLength;
-        }
-
-        if (splitIndex === 0) splitIndex = 1;
-        if (splitIndex === lines.length) splitIndex = lines.length - 1;
-
-        firstText = lines.slice(0, splitIndex).join("\n");
-        secondText = lines.slice(splitIndex).join("\n");
-      }
-
-      // 文字数の比率で時間を分割
-      const totalDuration = entry.disappear - entry.appear;
-      const firstCharCount = firstText.length;
-      const secondCharCount = secondText.length;
-      const totalChars = firstCharCount + secondCharCount;
-
-      const firstDuration = Math.round(
-        totalDuration * firstCharCount / totalChars,
-      );
-      const _secondDuration = totalDuration - firstDuration;
-
-      const midTime = entry.appear + firstDuration;
-
-      // 新しいIDを取得
-      const maxId = prev.reduce((max, e) => Math.max(max, e.id), 0);
-
-      const firstEntry = new SrtNode(
-        entry.id,
-        entry.appear,
-        midTime,
-        firstText,
-      );
-      const secondEntry = new SrtNode(
-        maxId + 1,
-        midTime,
-        entry.disappear,
-        secondText,
-      );
-
-      // エントリを置き換え
-      const newEntries = [...prev];
-      newEntries.splice(entryIndex, 1, firstEntry, secondEntry);
-
-      return newEntries;
-    });
+    setEntries((prev) => splitEntry(prev, id));
   }, []);
 
   const handleSquashUpEntry = useCallback((id: number) => {
-    setEntries((prev) => {
-      const entryIndex = prev.findIndex((e) => e.id === id);
-      if (entryIndex === -1 || entryIndex === 0) return prev;
-
-      const currentEntry = prev[entryIndex];
-      const previousEntry = prev[entryIndex - 1];
-
-      // テキストを結合
-      const mergedText = previousEntry.subtitle + "\n" + currentEntry.subtitle;
-
-      // 時間は上のエントリのappearから現在のエントリのdisappearまで
-      const mergedEntry = new SrtNode(
-        previousEntry.id,
-        previousEntry.appear,
-        currentEntry.disappear,
-        mergedText,
-      );
-
-      // 新しい配列を作成
-      const newEntries = [...prev];
-      newEntries.splice(entryIndex - 1, 2, mergedEntry);
-
-      return newEntries;
-    });
+    setEntries((prev) => squashUpEntry(prev, id));
   }, []);
 
   const handleEntryFocus = useCallback((id: number) => {
