@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { useCallback, useRef, useState } from "preact/hooks";
-import { computed, signal } from "@preact/signals";
+import { computed, signal, useSignalEffect } from "@preact/signals";
 import type { RefObject } from "preact";
 import { SubRipText } from "@leawind/srt-parser";
 import {
@@ -26,10 +26,23 @@ interface SubtitleEntryProps {
 }
 
 function SubtitleEntry(
-  { entry, onTimeChange, onTextChange, onSplit, onSquashUp, onDelete, isFirst, isFocused, onFocus }: SubtitleEntryProps,
+  {
+    entry,
+    onTimeChange,
+    onTextChange,
+    onSplit,
+    onSquashUp,
+    onDelete,
+    isFirst,
+    isFocused,
+    onFocus,
+  }: SubtitleEntryProps,
 ) {
   return (
-    <div class={`entry ${isFocused ? "focused" : ""}`} onClick={() => onFocus(entry.id)}>
+    <div
+      class={`entry ${isFocused ? "focused" : ""}`}
+      onClick={() => onFocus(entry.id)}
+    >
       <div class="entry-header">
         <span class="entry-id">#{entry.id}</span>
         <div class="timecodes">
@@ -67,7 +80,7 @@ function SubtitleEntry(
           onClick={() => onSplit(entry.id)}
           class="split-button"
           title="2行以上のテキストを行で分割。時間も文字数に応じて分割。"
-          disabled={!entry.subtitle.includes('\n')}
+          disabled={!entry.subtitle.includes("\n")}
         >
           ✂️
         </button>
@@ -105,16 +118,25 @@ function SubtitleEntry(
 
 interface MediaPlayerProps {
   entries: SrtNode[];
+  setFocusedEntryId: (id: number | null) => void;
 }
 
 const currentTime = signal(0);
+const currentTimeDisp = signal(0);
 function MediaPlayer({
   entries,
+  setFocusedEntryId,
 }: MediaPlayerProps) {
   const [mediaFile, setMediaFile] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement>(null);
+
+  useSignalEffect(() => {
+    const time = currentTime.value;
+    const media = mediaRef.current;
+    if (media) media.currentTime = time;
+  });
 
   const handleMediaUpload = useCallback((e: Event) => {
     const target = e.target as HTMLInputElement;
@@ -124,15 +146,22 @@ function MediaPlayer({
     const url = URL.createObjectURL(file);
     setMediaFile(url);
     setIsPlaying(false);
-    currentTime.value = 0;
+    currentTimeDisp.value = 0;
   }, []);
 
   const handleTimeUpdate = useCallback(() => {
     const media = mediaRef.current;
     if (media) {
-      currentTime.value = media.currentTime;
+      currentTimeDisp.value = media.currentTime;
+
+      // 現在の時刻に対応するエントリを見つけてフォーカス
+      const currentMs = media.currentTime * 1000;
+      const currentEntry = entries.find(
+        (entry) => entry.appear <= currentMs && currentMs <= entry.disappear,
+      );
+      if (currentEntry) setFocusedEntryId(currentEntry.id);
     }
-  }, [currentTime]);
+  }, [entries, setFocusedEntryId]);
 
   const handleLoadedMetadata = useCallback(() => {
     const media = mediaRef.current;
@@ -152,8 +181,8 @@ function MediaPlayer({
     const newTime = percentage * duration;
 
     media.currentTime = newTime;
-    currentTime.value = newTime;
-  }, [duration, currentTime]);
+    currentTimeDisp.value = newTime;
+  }, [duration, currentTimeDisp]);
 
   const handlePlayPause = useCallback(() => {
     const media = mediaRef.current;
@@ -170,46 +199,54 @@ function MediaPlayer({
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
     const s = Math.floor(seconds % 60);
-    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${
+      s.toString().padStart(2, "0")
+    }`;
   };
 
-  const timeDisplay = computed(() => `${formatTime(currentTime.value)} / ${formatTime(duration)}`);
+  const timeDisplay = computed(() =>
+    `${formatTime(currentTimeDisp.value)} / ${formatTime(duration)}`
+  );
   return (
     <>
       <div class="media-player">
-        {!mediaFile ? (
-          <>
-            <label for="media-upload" class="media-upload-button">
-              🎬 Open Media
-            </label>
-            <input
-              id="media-upload"
-              type="file"
-              accept="video/*,audio/*"
-              onChange={handleMediaUpload}
-              style={{ display: "none" }}
-            />
-          </>
-        ) : (
-          <div class="media-player-controls">
-            <button
-              type="button"
-              onClick={handlePlayPause}
-              class="play-button"
-            >
-              {isPlaying ? "⏸" : "▶"}
-            </button>
-            <span class="time-display">
-              {timeDisplay}
-            </span>
-            <div class="progress-bar" onClick={handleProgressBarClick}>
-              <div
-                class="progress-fill"
-                style={{ width: `${(currentTime.value / duration) * 100}%` }}
+        {!mediaFile
+          ? (
+            <>
+              <label for="media-upload" class="media-upload-button">
+                🎬 Open Media
+              </label>
+              <input
+                id="media-upload"
+                type="file"
+                accept="video/*,audio/*"
+                onChange={handleMediaUpload}
+                style={{ display: "none" }}
               />
+            </>
+          )
+          : (
+            <div class="media-player-controls">
+              <button
+                type="button"
+                onClick={handlePlayPause}
+                class="play-button"
+              >
+                {isPlaying ? "⏸" : "▶"}
+              </button>
+              <span class="time-display">
+                {timeDisplay}
+              </span>
+              <div class="progress-bar" onClick={handleProgressBarClick}>
+                <div
+                  class="progress-fill"
+                  style={{
+                    width: `${(currentTimeDisp.value / duration) * 100}%`,
+                  }}
+                />
+              </div>
             </div>
-          </div>
-        )}
+          )}
       </div>
 
       {mediaFile && (
@@ -218,9 +255,15 @@ function MediaPlayer({
           src={mediaFile}
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
-          onPlay={() => { setIsPlaying(true); }}
-          onPause={() => { setIsPlaying(false); }}
-          onEnded={() => { setIsPlaying(false); }}
+          onPlay={() => {
+            setIsPlaying(true);
+          }}
+          onPause={() => {
+            setIsPlaying(false);
+          }}
+          onEnded={() => {
+            setIsPlaying(false);
+          }}
           style={{ display: "none" }}
         />
       )}
@@ -313,9 +356,9 @@ function App() {
 
       const entry = prev[entryIndex];
       const lines = entry.subtitle.split("\n");
-      
+
       let firstText: string, secondText: string;
-      
+
       // 行数が偶数の場合は行で分割
       if (lines.length % 2 === 0) {
         const mid = lines.length / 2;
@@ -326,12 +369,15 @@ function App() {
         const totalChars = entry.subtitle.length;
         let charCount = 0;
         let splitIndex = 0;
-        
+
         for (let i = 0; i < lines.length; i++) {
           const lineLength = lines[i].length + (i < lines.length - 1 ? 1 : 0); // +1 for newline
           if (charCount + lineLength >= totalChars / 2) {
             // より均等になる方を選択
-            if (Math.abs(charCount + lineLength - totalChars / 2) < Math.abs(charCount - totalChars / 2)) {
+            if (
+              Math.abs(charCount + lineLength - totalChars / 2) <
+                Math.abs(charCount - totalChars / 2)
+            ) {
               splitIndex = i + 1;
             } else {
               splitIndex = i;
@@ -340,35 +386,47 @@ function App() {
           }
           charCount += lineLength;
         }
-        
+
         if (splitIndex === 0) splitIndex = 1;
         if (splitIndex === lines.length) splitIndex = lines.length - 1;
-        
+
         firstText = lines.slice(0, splitIndex).join("\n");
         secondText = lines.slice(splitIndex).join("\n");
       }
-      
+
       // 文字数の比率で時間を分割
       const totalDuration = entry.disappear - entry.appear;
       const firstCharCount = firstText.length;
       const secondCharCount = secondText.length;
       const totalChars = firstCharCount + secondCharCount;
-      
-      const firstDuration = Math.round(totalDuration * firstCharCount / totalChars);
+
+      const firstDuration = Math.round(
+        totalDuration * firstCharCount / totalChars,
+      );
       const _secondDuration = totalDuration - firstDuration;
-      
+
       const midTime = entry.appear + firstDuration;
-      
+
       // 新しいIDを取得
       const maxId = prev.reduce((max, e) => Math.max(max, e.id), 0);
-      
-      const firstEntry = new SrtNode(entry.id, entry.appear, midTime, firstText);
-      const secondEntry = new SrtNode(maxId + 1, midTime, entry.disappear, secondText);
-      
+
+      const firstEntry = new SrtNode(
+        entry.id,
+        entry.appear,
+        midTime,
+        firstText,
+      );
+      const secondEntry = new SrtNode(
+        maxId + 1,
+        midTime,
+        entry.disappear,
+        secondText,
+      );
+
       // エントリを置き換え
       const newEntries = [...prev];
       newEntries.splice(entryIndex, 1, firstEntry, secondEntry);
-      
+
       return newEntries;
     });
   }, []);
@@ -380,29 +438,33 @@ function App() {
 
       const currentEntry = prev[entryIndex];
       const previousEntry = prev[entryIndex - 1];
-      
+
       // テキストを結合
       const mergedText = previousEntry.subtitle + "\n" + currentEntry.subtitle;
-      
+
       // 時間は上のエントリのappearから現在のエントリのdisappearまで
       const mergedEntry = new SrtNode(
         previousEntry.id,
         previousEntry.appear,
         currentEntry.disappear,
-        mergedText
+        mergedText,
       );
-      
+
       // 新しい配列を作成
       const newEntries = [...prev];
       newEntries.splice(entryIndex - 1, 2, mergedEntry);
-      
+
       return newEntries;
     });
   }, []);
 
   const handleEntryFocus = useCallback((id: number) => {
     setFocusedEntryId(id);
-  }, []);
+    const entry = entries.find((e) => e.id === id);
+    if (entry) {
+      currentTime.value = entry.appear / 1000;
+    }
+  }, [entries]);
 
   return (
     <div class="container">
@@ -410,6 +472,7 @@ function App() {
         <h1>SRT Editor</h1>
         <MediaPlayer
           entries={entries}
+          setFocusedEntryId={setFocusedEntryId}
         />
       </header>
 
