@@ -52,10 +52,21 @@ export function updateEntryText(
 }
 
 /**
+ * エントリのIDを1から順に振り直す
+ */
+function renumberEntries(entries: SrtNode[]): SrtNode[] {
+  return entries.map((entry, index) => {
+    entry.id = index + 1;
+    return entry;
+  });
+}
+
+/**
  * エントリを削除
  */
 export function deleteEntry(entries: SrtNode[], id: number): SrtNode[] {
-  return entries.filter((entry) => entry.id !== id);
+  const filtered = entries.filter((entry) => entry.id !== id);
+  return renumberEntries(filtered);
 }
 
 /**
@@ -150,7 +161,7 @@ export function splitEntry(entries: SrtNode[], id: number): SrtNode[] {
   const newEntries = [...entries];
   newEntries.splice(entryIndex, 1, firstEntry, secondEntry);
 
-  return newEntries;
+  return renumberEntries(newEntries);
 }
 
 /**
@@ -178,5 +189,5 @@ export function squashUpEntry(entries: SrtNode[], id: number): SrtNode[] {
   const newEntries = [...entries];
   newEntries.splice(entryIndex - 1, 2, mergedEntry);
 
-  return newEntries;
+  return renumberEntries(newEntries);
 }
